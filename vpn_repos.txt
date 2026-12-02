@@ -1,7 +1,50 @@
 # Репозитории / raw-ссылки на txt со списками конфигов (по одной в строке). Скачиваются как есть.
-# Поддерживается:
-#   https://github.com/user/repo/blob/main/all   — один файл
-#   https://github.com/user/repo                 — все txt/list/sub-файлы из корня репозитория
-#   https://github.com/user/repo/tree/main/dir   — файлы из папки
-#   https://raw.githubusercontent.com/user/repo/main/file.txt
-# https://github.com/user/repo/blob/main/all
+# Поддерживается: ссылка на файл (github.com/.../blob/..., raw.githubusercontent.com/...),
+# на весь репозиторий (github.com/user/repo — txt/list/sub из корня) и на папку (/tree/main/dir).
+
+# barry-far
+https://raw.githubusercontent.com/barry-far/V2ray-Config/refs/heads/main/Sub4.txt
+https://raw.githubusercontent.com/barry-far/V2ray-Config/refs/heads/main/Sub1.txt
+
+# igareck (РФ: белые списки и обычные)
+https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/WHITE-CIDR-RU-all.txt
+https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/WHITE-CIDR-RU-checked.txt
+https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/WHITE-SNI-RU-all.txt
+https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/BLACK_SS+All_RUS.txt
+https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/BLACK_VLESS_RUS.txt
+https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/BLACK_VLESS_RUS_mobile.txt
+https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/Vless-Reality-White-Lists-Rus-Mobile-2.txt
+https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/Vless-Reality-White-Lists-Rus-Mobile.txt
+
+# AvenCores / FLAT447 / прочие на GitHub
+https://raw.githubusercontent.com/AvenCores/goida-vpn-configs/refs/heads/main/githubmirror/26.txt
+https://raw.githubusercontent.com/RYZgames31/UWB/refs/heads/main/wcfg
+https://raw.githubusercontent.com/luxxuria/harvester/refs/heads/main/ping_tested.txt
+https://raw.githubusercontent.com/FLAT447/v2ray-lists/refs/heads/main/githubmirror/1.txt
+https://raw.githubusercontent.com/Subzio/subzio/refs/heads/main/WHITE_LIST_PROXY_COLLECTION.txt
+https://raw.githubusercontent.com/dequar/deqwl/main/vless_checked.txt
+https://raw.githubusercontent.com/tankist939-afk/Obhod-WL/refs/heads/main/Obhod%20WL
+https://raw.githubusercontent.com/vsevjik/OBWLautoupd/refs/heads/main/ru_vless_reality.txt
+https://raw.githubusercontent.com/ShadowException/VPN/refs/heads/main/configs/VPN-cat
+https://raw.githubusercontent.com/EtoNeYaProject/etoneyaproject.github.io/refs/heads/main/whitelist
+https://raw.githubusercontent.com/Epodonios/v2ray-configs/main/All_Configs_base64_Sub.txt
+https://raw.githubusercontent.com/sevcator/5ubscrpt10n/main/protocols/vl.txt
+
+# zieng2
+https://raw.githubusercontent.com/zieng2/wl/main/vless_universal.txt
+https://raw.githubusercontent.com/zieng2/wl/main/vless_lite.txt
+
+# nowmeow
+https://nowmeow.pw/8ybBd3fdCAQ6Ew5H0d66Y1hMbh63GpKUtEXQClIu/whitelist
+
+# gitverse (ru-wbl)
+https://gitverse.ru/api/repos/ru-wbl/wl/raw/branch/master/RosTun/utf-8_gen.txt
+https://ru-wbl.gitverse.site/wl/RosTun/Base64_wl.txt
+https://gitverse.ru/api/repos/ru-wbl/wl/raw/branch/master/Zieng2%2FZieng2_vless_lite.txt
+https://gitverse.ru/api/repos/ru-wbl/wl/raw/branch/master/Zieng2%2FZieng2_NowMeow.txt
+https://gitverse.ru/api/repos/ru-wbl/wl/raw/branch/master/TG-%40WLTGFF%2FTG-%40WLTGFF.txt
+https://gitverse.ru/api/repos/ru-wbl/wl/raw/branch/master/RkpVPN%2FRKP_work.txt
+https://gitverse.ru/api/repos/ru-wbl/wl/raw/branch/master/RkpVPN%2FRKP_Check.txt
+https://gitverse.ru/api/repos/ru-wbl/wl/raw/branch/master/OutlineVPN%2FOutlineVPN.txt
+https://gitverse.ru/api/repos/ru-wbl/wl/raw/branch/master/KvRuVPN%2FKvRuVPN.txt
+https://gitverse.ru/api/repos/ru-wbl/wl/raw/branch/master/EtoNeYa%2FEtoNeYa_wl.txt

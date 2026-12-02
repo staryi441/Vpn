@@ -53,17 +53,19 @@ SUPPORT_URL = ""                                 # кнопка «Поддерж
 WEB_URL = "https://github.com/staryi441/Proxy"   # кнопка «Сайт», пусто = без кнопки
 UPDATE_INTERVAL_H = 3                            # как часто клиент обновляет подписку
 NUMBERING = True                                 # True: «Нидерланды 1 HOSTKEY», False: «Нидерланды HOSTKEY»
-MAX_PUBLISH = 0                                  # максимум конфигов в vpn.txt (0 = без ограничения)
+MAX_PUBLISH = 2000                               # максимум конфигов в vpn.txt (0 = без ограничения); огромные подписки клиенты плохо тянут
 # ──────────────────────────────────────────────────────────────────────────────
 
 PAGES_PER_CHANNEL = 3     # страниц истории на канал
 FETCH_TIMEOUT = 25
-MAX_BODY = 8_000_000      # байт на один файл/подписку
+MAX_BODY = 30_000_000     # байт на один файл/подписку
 CONNECT_TIMEOUT = 3.5
 ATTEMPTS = 2              # попыток TCP-подключения (останавливаемся на первой удачной)
 WORKERS = 200
 MAX_FAILS = 8             # проверок подряд (~сутки при запуске раз в 3 часа) до удаления
-MAX_NEW_PER_RUN = 6000    # защита от заливки мусора
+MAX_NEW_PER_RUN = 15000   # защита от заливки мусора
+DEAD_TTL_H = 48           # часов не перепроверяем конфиг, который был мёртв (иначе мёртвые источники съедают лимит)
+MAX_PER_SOURCE = 5000     # максимум конфигов с одного файла/подписки (первые по порядку), чтобы гигантский список не заглушил остальные
 MAX_NEW_SUB_URLS = 80     # новых неизвестных ссылок из постов каналов за запуск
 SUB_MAX_FAILS = 8         # сколько раз подряд найденная в канале подписка может не отдать конфигов
 GH_MAX_FILES = 30         # файлов с одного репозитория/папки
@@ -384,10 +386,31 @@ def load_state():
             st.setdefault("configs", {})
             st.setdefault("subs", {})
             st.setdefault("ignored", [])
+            st.setdefault("dead", {})
             return st
         except (OSError, ValueError):
             log("! vpn_state.json повреждён, начинаем с нуля")
-    return {"configs": {}, "subs": {}, "ignored": []}
+    return {"configs": {}, "subs": {}, "ignored": [], "dead": {}}
+
+
+def hkey(key):
+    return hashlib.sha1(key.encode()).hexdigest()[:12]
+
+
+def dump_state(st):
+    """Компактно, одна запись на строку: git хранит только изменившиеся строки."""
+    chunks = []
+    for name in sorted(st):
+        v = st[name]
+        if isinstance(v, dict):
+            rows = ",\n".join(
+                json.dumps(k, ensure_ascii=False) + ":" +
+                json.dumps(v[k], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                for k in sorted(v))
+            chunks.append(f'"{name}":{{\n{rows}\n}}')
+        else:
+            chunks.append(f'"{name}":' + json.dumps(v, ensure_ascii=False))
+    return "{\n" + ",\n".join(chunks) + "\n}\n"
 
 
 def header_lines():
@@ -406,13 +429,17 @@ def header_lines():
 
 
 def good_configs(raw):
-    return [n for n in (normalize(l) for l in raw) if n and is_public_host(n["host"])]
+    out = [n for n in (normalize(l) for l in raw) if n and is_public_host(n["host"])]
+    return out[:MAX_PER_SOURCE]
 
 
 def main():
     ts = now_str()
     st = load_state()
-    cfgs, subs, ignored = st["configs"], st["subs"], set(st["ignored"])
+    cfgs, subs, ignored, dead = st["configs"], st["subs"], set(st["ignored"]), st["dead"]
+    now_h = int(time.time() // 3600)
+    dead = {h: t for h, t in dead.items() if now_h - t < DEAD_TTL_H}
+    st["dead"] = dead
     candidates = {}
 
     def add(items):
@@ -475,7 +502,7 @@ def main():
         log("! Источники ничего не дали, проверяем только накопленное")
 
     # 4. слияние с историей
-    new_keys = [k for k in candidates if k not in cfgs][:MAX_NEW_PER_RUN]
+    new_keys = [k for k in candidates if k not in cfgs and hkey(k) not in dead][:MAX_NEW_PER_RUN]
     for k in new_keys:
         e = dict(candidates[k])
         e.update(first_seen=ts, last_ok=None, fails=0, ping_ms=None)
@@ -493,7 +520,9 @@ def main():
     for k, (ping, ip) in results.items():
         e = cfgs[k]
         if ping is not None:
-            e["fails"], e["last_ok"] = 0, ts
+            if e["last_ok"] is None or e["fails"]:
+                e["last_ok"] = ts           # меняем только при изменении статуса — меньше шума в git
+            e["fails"] = 0
             e["ping_ms"] = max(PING_STEP_MS, int(round(ping / PING_STEP_MS)) * PING_STEP_MS) if ping else 0
             if ip != e.get("ip"):
                 e["ip"] = ip
@@ -503,6 +532,7 @@ def main():
             e["ping_ms"] = None
             if e["last_ok"] is None or e["fails"] >= MAX_FAILS:
                 del cfgs[k]
+                dead[hkey(k)] = now_h
 
     alive = [e for e in cfgs.values() if e["fails"] == 0]
 
@@ -533,7 +563,7 @@ def main():
 
     OUT_TXT.write_text("\n".join(header_lines() + lines) + "\n", encoding="utf-8", newline="\n")
     st["ignored"] = sorted(ignored)
-    STATE_FILE.write_text(json.dumps(st, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    STATE_FILE.write_text(dump_state(st), encoding="utf-8")
     log(f"Готово: опубликовано {len(lines)}, в истории {len(cfgs)}, подписок {len(subs)}")
 
 
