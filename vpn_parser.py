@@ -33,11 +33,12 @@ import json
 import os
 import re
 import socket
+import ssl
 import time
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit, quote
+from urllib.parse import urlsplit, quote, parse_qs
 
 ROOT = Path(__file__).resolve().parent
 REPOS_FILE = ROOT / "vpn_repos.txt"
@@ -53,7 +54,7 @@ SUPPORT_URL = ""                                 # кнопка «Поддерж
 WEB_URL = "https://github.com/staryi441/Proxy"   # кнопка «Сайт», пусто = без кнопки
 UPDATE_INTERVAL_H = 3                            # как часто клиент обновляет подписку
 NUMBERING = True                                 # True: «Нидерланды 1 HOSTKEY», False: «Нидерланды HOSTKEY»
-MAX_PUBLISH = 2000                               # максимум конфигов в vpn.txt (0 = без ограничения); огромные подписки клиенты плохо тянут
+MAX_PUBLISH = 3000                               # максимум конфигов в vpn.txt (0 = без ограничения)
 # ──────────────────────────────────────────────────────────────────────────────
 
 PAGES_PER_CHANNEL = 3     # страниц истории на канал
@@ -65,7 +66,8 @@ WORKERS = 200
 MAX_FAILS = 8             # проверок подряд (~сутки при запуске раз в 3 часа) до удаления
 MAX_NEW_PER_RUN = 15000   # защита от заливки мусора
 DEAD_TTL_H = 48           # часов не перепроверяем конфиг, который был мёртв (иначе мёртвые источники съедают лимит)
-MAX_PER_SOURCE = 5000     # максимум конфигов с одного файла/подписки (первые по порядку), чтобы гигантский список не заглушил остальные
+MAX_SOURCE_SIZE = 200     # файл/подписка из репозитория или найденная в канале, где БОЛЬШЕ стольки конфигов — пропускается целиком
+                          # (мелкие списки обычно свежее и чище; на ссылки из vpn_bots.txt и на посты каналов не действует)
 MAX_NEW_SUB_URLS = 80     # новых неизвестных ссылок из постов каналов за запуск
 SUB_MAX_FAILS = 8         # сколько раз подряд найденная в канале подписка может не отдать конфигов
 GH_MAX_FILES = 30         # файлов с одного репозитория/папки
@@ -250,8 +252,11 @@ def normalize(link):
             raw = link[len("vmess://"):].split("#")[0]
             j = json.loads(b64_loose(raw).decode("utf-8", "replace"))
             host, port = str(j["add"]).strip().lower(), int(j["port"])
-            return {"scheme": scheme, "host": host, "port": port,
-                    "key": f"vmess|{host}|{port}|{j.get('id', '')}", "vmess": j}
+            e = {"scheme": scheme, "host": host, "port": port,
+                 "key": f"vmess|{host}|{port}|{j.get('id', '')}", "vmess": j}
+            if str(j.get("tls", "")).lower() == "tls":
+                e["tls_sni"] = j.get("sni") or j.get("host") or host
+            return e
 
         if scheme == "ssr":
             dec = b64_loose(link[6:].split("#")[0]).decode("utf-8", "replace")
@@ -273,8 +278,14 @@ def normalize(link):
         host, port = (u.hostname or "").lower(), u.port
         if not host or not port:
             return None
-        return {"scheme": scheme, "host": host, "port": port,
-                "key": f"{scheme}|{host}|{port}|{u.username or ''}|{u.password or ''}", "base": base}
+        e = {"scheme": scheme, "host": host, "port": port,
+             "key": f"{scheme}|{host}|{port}|{u.username or ''}|{u.password or ''}", "base": base}
+        if scheme in ("vless", "trojan", "anytls"):
+            q = {k: v[0] for k, v in parse_qs(u.query).items() if v}
+            sec = q.get("security") or ("tls" if scheme in ("trojan", "anytls") else "none")
+            if sec in ("tls", "reality"):
+                e["tls_sni"] = q.get("sni") or q.get("peer") or q.get("host") or host
+        return e
     except Exception:
         return None
 
@@ -328,6 +339,20 @@ def check_host(host, port, scheme):
     return None, ip
 
 
+def tls_probe(ip, port, sni):
+    """Настоящее TLS-рукопожатие с SNI конфига (для tls/reality). Живой прокси его проходит,
+    «зомби»-порт, который просто принимает TCP, — нет. Сертификат не проверяем."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    try:
+        with socket.create_connection((ip, port), timeout=CONNECT_TIMEOUT) as sock:
+            with ctx.wrap_socket(sock, server_hostname=sni):
+                return True
+    except (OSError, ssl.SSLError, ValueError):
+        return False
+
+
 def check_all(entries):
     results = {}
     with cf.ThreadPoolExecutor(max_workers=WORKERS) as pool:
@@ -375,6 +400,24 @@ def geo_lookup(ips):
                 time.sleep(5 * (attempt + 1))
         time.sleep(4.5)       # лимит ip-api: 15 batch-запросов в минуту
     return out
+
+
+def geo_fallback(ips, limit=2000):
+    """Запасной вариант (ipwho.is, по одному IP), если ip-api не ответил."""
+    def one(ip):
+        try:
+            with urllib.request.urlopen(
+                    f"https://ipwho.is/{ip}?lang=ru&fields=success,country,country_code,connection",
+                    timeout=15) as r:
+                d = json.loads(r.read())
+            if d.get("success"):
+                c = d.get("connection") or {}
+                return ip, [d["country_code"], d["country"], clean_org(c.get("org") or c.get("isp"))]
+        except Exception:
+            pass
+        return ip, None
+    with cf.ThreadPoolExecutor(8) as pool:
+        return {ip: g for ip, g in pool.map(one, ips[:limit]) if g}
 
 
 # ───────────────────────── состояние ─────────────────────────
@@ -429,8 +472,7 @@ def header_lines():
 
 
 def good_configs(raw):
-    out = [n for n in (normalize(l) for l in raw) if n and is_public_host(n["host"])]
-    return out[:MAX_PER_SOURCE]
+    return [n for n in (normalize(l) for l in raw) if n and is_public_host(n["host"])]
 
 
 def main():
@@ -452,10 +494,14 @@ def main():
         total = 0
         for f in files:
             try:
-                g = good_configs(configs_from_body(fetch(f)))
+                raw = configs_from_body(fetch(f))
             except Exception as e:
                 log(f"  ! {f}: {e}")
                 continue
+            if len(raw) > MAX_SOURCE_SIZE:
+                log(f"  - пропущен, слишком большой ({len(raw)} > {MAX_SOURCE_SIZE}): {f}")
+                continue
+            g = good_configs(raw)
             add(g)
             total += len(g)
         log(f"[репо] {src}: файлов {len(files)}, конфигов {total}")
@@ -481,7 +527,11 @@ def main():
     log(f"Подписок (Happ): {len(to_fetch)}, из них ботов {len(bots)}")
     for url in to_fetch:
         try:
-            g = good_configs(configs_from_body(fetch_as_happ(url)))
+            raw = configs_from_body(fetch_as_happ(url))
+            if url not in bots and len(raw) > MAX_SOURCE_SIZE:
+                log(f"  - пропущена, слишком большая ({len(raw)} > {MAX_SOURCE_SIZE}): {urlsplit(url).netloc}")
+                raw = []
+            g = good_configs(raw)
         except Exception as e:
             g = []
             log(f"  ! {urlsplit(url).netloc}: {e}")
@@ -517,6 +567,21 @@ def main():
         log("! Никто не ответил — похоже на сбой сети раннера. Файлы не меняю.")
         return
 
+    # вторая стадия: TLS-рукопожатие для tls/reality-конфигов
+    probe = [k for k, (p, ip) in results.items() if p is not None and ip and cfgs[k].get("tls_sni")]
+    if probe:
+        with cf.ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            oks = dict(zip(probe, pool.map(
+                lambda k: tls_probe(results[k][1], cfgs[k]["port"], cfgs[k]["tls_sni"]), probe)))
+        passed = sum(oks.values())
+        log(f"TLS-рукопожатие: прошли {passed} из {len(probe)}")
+        if len(probe) >= 50 and passed < 0.3 * len(probe):
+            log("! TLS-стадия отсеяла подозрительно много — похоже на сбой, в этот запуск игнорирую её")
+        else:
+            for k, ok in oks.items():
+                if not ok:
+                    results[k] = (None, results[k][1])
+
     for k, (ping, ip) in results.items():
         e = cfgs[k]
         if ping is not None:
@@ -540,9 +605,29 @@ def main():
     need = [e["ip"] for e in alive if e.get("ip") and not e.get("geo")]
     if need:
         geo = geo_lookup(need)
+        miss = [ip for ip in need if ip not in geo]
+        if miss:
+            log(f"Геолокация: ip-api не ответил для {len(miss)}, пробую запасной сервис")
+            geo.update(geo_fallback(miss))
         for e in alive:
             if not e.get("geo") and e.get("ip") in geo:
                 e["geo"] = geo[e["ip"]]
+
+    # без страны не публикуем (иначе «🌐 Неизвестно»); исключение — если геолокация недоступна почти целиком
+    with_geo = [e for e in alive if e.get("geo")]
+    if len(with_geo) >= 0.5 * len(alive):
+        alive = with_geo
+    else:
+        log("! Геолокация почти не сработала — публикую без стран")
+
+    # один конфиг на (ip, порт, протокол): одинаковые серверы под разными именами только засоряют список
+    seen_srv, uniq = set(), []
+    for e in sorted(alive, key=lambda e: (e["first_seen"], e["key"])):
+        srv = (e.get("ip"), e["port"], e["scheme"])
+        if srv not in seen_srv:
+            seen_srv.add(srv)
+            uniq.append(e)
+    alive = uniq
 
     if MAX_PUBLISH:
         alive.sort(key=lambda e: (e["ping_ms"] or 150, e["key"]))
