@@ -51,7 +51,7 @@ OUT_TXT = ROOT / "vpn.txt"
 PROFILE_TITLE = "StaryiVPN"                      # название провайдера
 ANNOUNCE = "Бесплатная VPN подписка."           # текст под названием
 SUPPORT_URL = ""                                 # кнопка «Поддержка», пусто = без кнопки
-WEB_URL = "https://github.com/staryi441/Proxy"   # кнопка «Сайт», пусто = без кнопки
+WEB_URL = "https://github.com/staryi441/Vpn"   # кнопка «Сайт», пусто = без кнопки
 UPDATE_INTERVAL_H = 3                            # как часто клиент обновляет подписку
 NUMBERING = True                                 # True: «Нидерланды 1 HOSTKEY», False: «Нидерланды HOSTKEY»
 MAX_PUBLISH = 3000                               # максимум конфигов в vpn.txt (0 = без ограничения)
