@@ -1,7 +1,7 @@
 #profile-update-interval: 3
 #profile-title: StaryiVPN
 #subscription-userinfo: upload=0; download=0; total=0; expire=0
-#profile-web-page-url: https://github.com/staryi441/Proxy
+#profile-web-page-url: https://github.com/staryi441/Vpn
 #announce: base64:0JHQtdGB0L/Qu9Cw0YLQvdCw0Y8gVlBOINC/0L7QtNC/0LjRgdC60LAu
 hy2://b42d90fa667942aebc734d60@159.13.55.48:20000/?sni=hy2-au2.whuiy.xyz&obfs=salamander&obfs-password=b42d90fa667942aebc734d60#🇦🇺 Австралия 1 Oracle Cloud Infrastructure (a
 vless://cda0862a-0f87-4be9-8ed8-1d0c9e382839@196.242.10.38:443?security=reality&sni=15b171g.nl7.h1clayd.click&fp=firefox&pbk=zbz--PMjcIC4Ggr3j-ibDf0fzXRTj0lM_HzjPJyMkVE&sid=50a749f0eccb628c&type=grpc&serviceName=5b79e8a94241#🇦🇺 Австралия 2 CDN
