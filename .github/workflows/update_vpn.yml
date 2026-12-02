@@ -1,0 +1,43 @@
+name: Auto Parse VPN
+
+on:
+  schedule:
+    - cron: "0 */3 * * *"   # раз в 3 часа
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-vpn
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run VPN parser
+        env:
+          SUBSCRIPTIONS: ${{ secrets.SUBSCRIPTIONS }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python vpn_parser.py
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vpn.txt vpn_state.json
+          if git diff --staged --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Auto-update VPN list"
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git push
+          fi

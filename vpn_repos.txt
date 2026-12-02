@@ -1,0 +1,7 @@
+# Репозитории / raw-ссылки на txt со списками конфигов (по одной в строке). Скачиваются как есть.
+# Поддерживается:
+#   https://github.com/user/repo/blob/main/all   — один файл
+#   https://github.com/user/repo                 — все txt/list/sub-файлы из корня репозитория
+#   https://github.com/user/repo/tree/main/dir   — файлы из папки
+#   https://raw.githubusercontent.com/user/repo/main/file.txt
+# https://github.com/user/repo/blob/main/all

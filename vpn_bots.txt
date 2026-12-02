@@ -1,0 +1,4 @@
+# Ссылки-подписки из VPN Telegram-ботов (по одной в строке). Скачиваются как клиент Happ.
+# ВНИМАНИЕ: репозиторий публичный — эти ссылки увидят все. Личные ссылки безопаснее хранить в секрете
+# SUBSCRIPTIONS (Settings → Secrets and variables → Actions, по одной ссылке в строке).
+# https://example.com/sub/xxxxxxxx

@@ -1,0 +1,17 @@
+# Telegram-каналы с конфигами и ссылками на подписки (по одному в строке).
+# Форматы: @name, name, t.me/name, https://t.me/s/name, ссылка на пост t.me/name/123.
+# Читаются только ПУБЛИЧНЫЕ каналы (через t.me/s/). Приглашения t.me/+xxx и закрытые группы пропускаются.
+ConfigiHapp
+halyava_vpnz
+happvpn
+QuorVPN
+redflag_vpn
+sch2VPN
+shadowsocks_phs
+StintikVPN
+teymur_vpn
+VPN_Tendo
+willproject
+NetHaven
+lumavpn_landing
+ProxyTime_TR
